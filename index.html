@@ -1,0 +1,966 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PixelHero Paper Doll</title>
+<style>
+  :root {
+    --bg: #14121c;
+    --panel: #201d2c;
+    --panel-2: #29243a;
+    --line: #3d3655;
+    --ink: #f2edff;
+    --muted: #9d95b8;
+    --accent: #eced29;
+    --accent-2: #ff5d8f;
+    --blue: #6571d5;
+    --shadow: #0b0911;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    background:
+      radial-gradient(circle at 15% -10%, #2a2246 0, transparent 45%),
+      radial-gradient(circle at 100% 0%, #172c36 0, transparent 35%),
+      var(--bg);
+    color: var(--ink);
+    font-family: ui-monospace, "Cascadia Code", "SFMono-Regular", Menlo, Consolas, monospace;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  button, select, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+
+  .app { max-width: 1180px; margin: 0 auto; padding: 20px; }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 16px; margin-bottom: 18px; flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo {
+    width: 42px; height: 42px; display: grid; place-items: center;
+    background: linear-gradient(135deg, var(--accent), #ffb347 55%, var(--accent-2));
+    color: #1d1620; font-weight: 900; font-size: 16px; letter-spacing: -1px;
+    border: 2px solid #fff; box-shadow: 3px 3px 0 var(--shadow);
+  }
+  h1 { margin: 0; font-size: 19px; letter-spacing: 0.02em; }
+  header p { margin: 2px 0 0; color: var(--muted); font-size: 11px; }
+  .hint { color: var(--muted); font-size: 11px; border: 1px dashed var(--line); padding: 5px 9px; }
+  header p { margin: 2px 0 0; color: var(--muted); font-size: 11px; }
+
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 350px; gap: 16px; align-items: start; }
+  .panel {
+    background: var(--panel);
+    border: 2px solid var(--line);
+    box-shadow: 4px 4px 0 var(--shadow);
+    border-radius: 6px;
+    padding: 14px;
+  }
+  .side-panel { display: flex; flex-direction: column; gap: 14px; }
+  h2 {
+    margin: 0 0 10px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.16em;
+    color: var(--accent); display: flex; align-items: center; gap: 8px;
+  }
+  h2::after { content: ""; height: 1px; flex: 1; background: var(--line); }
+  .label { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: 0.13em; }
+
+  .preview-top { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
+  .stage-shell { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .stage {
+    display: grid; place-items: center; padding: 22px; min-width: 300px; min-height: 300px;
+    border: 2px solid var(--line); border-radius: 4px;
+    background-color: #2a2838;
+    background-image: conic-gradient(#34314a 25%, transparent 0 50%, #34314a 0 75%, transparent 0);
+    background-size: 24px 24px;
+    overflow: auto;
+  }
+  .stage.slate { background: #353347; background-image: none; }
+  .stage.grass {
+    background-color: #2f6f3e; background-image:
+      linear-gradient(45deg, #286036 25%, transparent 25% 75%, #286036 75%),
+      linear-gradient(45deg, #286036 25%, transparent 25% 75%, #286036 75%);
+    background-size: 12px 12px; background-position: 0 0, 6px 6px;
+  }
+  .stage.light { background: #e7e2f0; background-image: none; }
+  #preview {
+    display: block; image-rendering: pixelated; image-rendering: crisp-edges;
+    max-width: 100%; height: auto;
+    filter: drop-shadow(0 8px 0 rgba(0,0,0,.29));
+  }
+  .zoom-row { display: flex; align-items: center; gap: 7px; color: var(--muted); }
+  .mini {
+    width: 27px; height: 27px; border: 2px solid var(--line); background: var(--panel-2);
+    color: var(--ink); font-weight: 700; border-radius: 4px;
+  }
+  .mini:hover { border-color: var(--accent); }
+
+  .side-preview { flex: 1; min-width: 260px; display: flex; flex-direction: column; gap: 10px; }
+  .readout {
+    background: var(--panel-2); border: 2px solid var(--line); padding: 9px 11px;
+    font-size: 12px; color: var(--ink); min-height: 38px;
+  }
+  .readout span { color: var(--accent); }
+  .strip-box {
+    position: relative; width: 100%; max-width: 448px;
+    border: 2px solid var(--line); background-color: #2a2838;
+    background-image: conic-gradient(#34314a 25%, transparent 0 50%, #34314a 0 75%, transparent 0);
+    background-size: 12px 12px;
+  }
+  #strip { display: block; width: 100%; height: auto; image-rendering: pixelated; image-rendering: crisp-edges; cursor: pointer; }
+  .strip-cursor {
+    position: absolute; top: 0; bottom: 0; width: calc(100% / 7);
+    border: 2px solid var(--accent); background: rgba(236, 237, 41, 0.12);
+    pointer-events: none; box-sizing: border-box;
+  }
+  .strip-hint { color: var(--muted); font-size: 10px; }
+
+  .controls-row { display: flex; flex-wrap: wrap; gap: 14px 20px; margin-top: 16px; }
+  .control-group { display: flex; flex-direction: column; gap: 5px; }
+  .seg { display: flex; flex-wrap: wrap; gap: 4px; }
+  .seg button, .transport button, .action-row button, .preset-chip {
+    background: var(--panel-2); border: 2px solid var(--line); color: var(--ink);
+    padding: 6px 9px; border-radius: 4px; font-size: 11px; transition: 80ms ease;
+  }
+  .seg button:hover, .transport button:hover, .action-row button:hover, .preset-chip:hover {
+    border-color: #7b6fa3; transform: translateY(-1px);
+  }
+  .seg button.active, .preset-chip.active {
+    background: var(--accent); border-color: #fff; color: #1d1620; font-weight: 800;
+    box-shadow: 2px 2px 0 var(--shadow);
+  }
+  .seg button:disabled, .transport button:disabled { opacity: .4; cursor: default; transform: none; }
+  .transport { display: flex; gap: 5px; align-items: center; }
+  select {
+    background: var(--panel-2); border: 2px solid var(--line); border-radius: 4px;
+    padding: 5px 7px; font-size: 11px;
+  }
+  .scrub-row { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+  .scrub-row input[type=range] { flex: 1; accent-color: var(--accent); }
+  .frame-label { color: var(--muted); font-size: 11px; min-width: 44px; text-align: right; }
+
+  .layer-list { display: flex; flex-direction: column; gap: 4px; }
+  .layer-row {
+    display: grid; grid-template-columns: 18px 34px 1fr auto; align-items: center; gap: 8px;
+    padding: 5px 7px; background: var(--panel-2); border: 1px solid transparent; border-radius: 4px;
+  }
+  .layer-row:hover { border-color: var(--line); }
+  .layer-row input[type=checkbox] { accent-color: var(--accent); width: 15px; height: 15px; margin: 0; }
+  .layer-row input[type=color] {
+    width: 32px; height: 24px; padding: 0; border: 2px solid var(--line); border-radius: 3px;
+    background: none; cursor: pointer;
+  }
+  .layer-row input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
+  .layer-row input[type=color]::-webkit-color-swatch { border: 0; }
+  .layer-row .base-tag {
+    width: 32px; height: 24px; display: grid; place-items: center; font-size: 9px;
+    color: var(--muted); border: 1px dashed var(--line); border-radius: 3px;
+  }
+  .layer-name { font-size: 12px; }
+  .layer-tag { color: var(--muted); font-size: 9px; text-transform: uppercase; letter-spacing: .09em; }
+
+  .presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .preset-chip { display: inline-flex; align-items: center; gap: 6px; padding-left: 6px; }
+  .chip-swatch { width: 13px; height: 13px; border: 1px solid rgba(255,255,255,.5); display: inline-block; border-radius: 2px; flex: none; }
+  .action-row { display: flex; gap: 6px; flex-wrap: wrap; }
+  .action-row.wrap { gap: 6px; }
+  .action-row button.primary {
+    background: linear-gradient(135deg, var(--accent), #ffb347); color: #1d1620;
+    border-color: #fff; font-weight: 800;
+  }
+  .action-row button.primary:hover { border-color: #fff; }
+  .toast { margin-top: 8px; min-height: 17px; color: var(--accent); font-size: 11px; opacity: 0; transition: opacity 150ms; }
+  .toast.show { opacity: 1; }
+
+  @media (max-width: 860px) {
+    main { grid-template-columns: 1fr; }
+    .side-panel { order: 2; }
+  }
+  @media (max-width: 520px) {
+    .app { padding: 12px; }
+    .stage { min-width: 0; width: 100%; padding: 14px; }
+    .preview-top { gap: 12px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <div class="logo">PH</div>
+      <div>
+        <h1>PixelHero Paper Doll</h1>
+        <p>character generator &amp; sprite layer tester</p>
+      </div>
+    </div>
+    <div class="hint">16×16 frames · 7×4 sheet · CC0 art</div>
+  </header>
+
+  <main>
+    <section class="panel preview-panel">
+      <div class="preview-top">
+        <div class="stage-shell">
+          <div class="stage checker" id="stage">
+            <canvas id="preview" width="16" height="16" aria-label="Character preview"></canvas>
+          </div>
+          <div class="zoom-row">
+            <span class="label">Zoom</span>
+            <button class="mini" id="zoomOut" title="Zoom out">−</button>
+            <span id="zoomLabel">16×</span>
+            <button class="mini" id="zoomIn" title="Zoom in">+</button>
+            <select id="backdrop" title="Backdrop">
+              <option value="checker">Checker</option>
+              <option value="slate">Slate</option>
+              <option value="grass">Grass</option>
+              <option value="light">Light</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="side-preview">
+          <div class="readout" id="readout">…</div>
+          <div class="strip-box" id="stripBox">
+            <canvas id="strip" width="112" height="16" title="Click a frame to scrub"></canvas>
+            <div class="strip-cursor" id="stripCursor"></div>
+          </div>
+          <div class="strip-hint">Click a frame to scrub. Columns: idle / walk / attack poses.</div>
+        </div>
+      </div>
+
+      <div class="controls-row">
+        <div class="control-group">
+          <span class="label">Direction</span>
+          <div class="seg" id="dirButtons"></div>
+        </div>
+        <div class="control-group">
+          <span class="label">Animation</span>
+          <div class="seg" id="animButtons"></div>
+        </div>
+        <div class="control-group">
+          <span class="label">Playback</span>
+          <div class="transport">
+            <button id="playBtn" title="Play / pause">⏸ Pause</button>
+            <select id="speed" title="Speed">
+              <option value="0.5">0.5×</option>
+              <option value="1" selected>1×</option>
+              <option value="2">2×</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="scrub-row">
+        <span class="label">Frame</span>
+        <input type="range" id="frameSlider" min="0" max="6" step="1" value="0">
+        <span id="frameLabel" class="frame-label">col 0</span>
+      </div>
+    </section>
+
+    <aside class="side-panel">
+      <section class="panel">
+        <h2>Outfit</h2>
+        <div id="layerList" class="layer-list"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Presets</h2>
+        <div id="presetList" class="presets"></div>
+        <div class="action-row">
+          <button id="randomBtn" class="primary">🎲 Randomize</button>
+          <button id="resetBtn">Reset</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>Export</h2>
+        <div class="action-row wrap">
+          <button id="exportFrameBtn">PNG frame</button>
+          <button id="exportSheetBtn">PNG sheet</button>
+          <button id="shareBtn">Copy link</button>
+        </div>
+        <div id="toast" class="toast" aria-live="polite"></div>
+      </section>
+    </aside>
+  </main>
+</div>
+
+<script>
+(async function () {
+  "use strict";
+
+  const IMG_SRC = {
+    body: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHAAAABACAYAAADCmvPmAAAACXBIWXMAAAsSAAALEgHS3X78AAAIfUlEQVR42u2c3W8VRRjGiR9VEq/9C5SPeGVICIQL7028V1paVBSDEL30QhJoC5ULY8EIhX6Z4I0graGEbwzEUJRiIVoMmAjSFo2JClyY0IR2PM/0PHvm7NnZnY89nSI7yWTP7s7v3Xfed3b3nHl2z4IFRSlKUYoy78qyBc+LeH2Y+EQD17rbxVzxoZM3faVPiMmhqGLd1P8kHqxpEnTHN46hauDavjZxe3CLXEe1dcCFDzmAIt/vDssa9z8rCSofZ235JB/wObMDKiAmj0SGsI7tVvzd81Z8yAFETtd/fMZ2XRLI61juy+JxfNbI1r2KHe0gmA1+u4TkwXH6ApSn8ZHIiTQHyLdvfrGKn10/kjkK0wYQA2g3gIaNB5Cv/+R1rE38anwoVbleWtbw2MDMcqR+/sHaShJLS6zP7usXansdz23kK/tq+bwDaMv7+h/n9Wyf+PtEZyqP/Vk+1MRPbji3v3L2nftCrvPUlcuz++V27Me9BPurHPDlcwygE59D/1c8uaTMJ7O8AmTFD0nEus7OyqeWVvFVN30YUUcB1vmZB0/6WuvDhx5AVf53u/e/qalJHG19L5GFTZv4qT7wdoBtx0r2Ozo6kq9C2Dg4OChGRkYESnTQ0j1lYmJCbsO+tEuYKx9yAOXl/44dO2RFmziLin3Nzc2Z3wHQBn6AYTJhBwU2BgYGku+DgNCAnaDTLHQiqRO+/HwYQL7971z/qlB9UHl8RmL47VjnA/ejbdLxsZ3HqYHRYWY/yQFsw37eiPPmQw4gX//Vq0CcxxLbwPJyqOO5Xz0L1eNrZ2XUbzhv9X4jui/eFj0jv0cV69iutsubNw0g7mX14Kv8/25c9Hw/EVWsp/mv2tHx63rPGF9C1YHIivXUiQBmlyMsXtXt9eT/PL5TLHt8cU29P9pvxMt2jy2uqaa8j/+8/zJRasWlL/Hyl3ApZjtWnvmZszkmZ5jJbMajzCP4uO/qvmiZTgPGJyeykl+UohSlKEV5+MXMQsz14NH4es82cefUzqg+GO21EiN9+NABCN1/Lz6CT+8q1xJ8ua/0I2rIyIgvHzoAofvvxUu4u138c7LS8ekyLEXZ8cOpRnz50AEI3X9nXs7k930oKgY6y7XaCJY0wPZ58KEDELr/3vGTGzrWVAyc2DlbYeTULrmcHu0Td05WLkVsnxsfOoCh++/B16jZmK5hEP463qkE5JPIQJaUY8PPhwD4+B86folSzKVLl2S9deuWmJmZkXVyctJYyrHlfTuQVwJ8+k8baTzmMy9cuCCWP/Fcjf8QaVtaWtyOnSTFwAhAVlspx4afDwPI1/9VC5fKfWyj4zHIdM8CZbHa/idJMTAyOjoaGbDVAm35kAMoD//5GCDapPFpAzCNxeMaWi1RnWlf33NavNN3Ruy7eDuqWMd2k5l6Xz4tgHPBu/vfLwOMQKfxWT+D0DaJh10+Lqk9C+eDFviw83EtD/c78te72zJ+BrVFxyGXZLPQ8urE67S8n7taxacbVhsdH+3QfkXDUmGrIxalKEUpSlH8Cm6e8TqX/P+x/zY2vI5febC08ioUqqkRXz70AKpX/387sNnIhvp62oPLvVZsZV4SL4Tcq7zKZdsBXz7kAMqt/8qrZLYJJMskgjX+Brrp5TerHKCh1JcKE3j1fbipH/Ya86EHUJL/CKKp/3x/L3qXr+wDkmBi4/1X1kXvACL5plyl8+WO891AjqCaV5kyeAbShs9jAPjwvv6rvIsN8q6xi17Rkk6U302bfTGk3fzs8eVzCqAzn1f/kURLGxEf40yPXzUrzkvP+Pi4mJ6etnoexZUPPYDq0X/Mv9rGgDyWN2/eFFNTU/ZPpfHAmBjG0vapLlc+5ADKy//z354VN379RUzd/1fWwYGDRn5wuqzxtdWiY1trlDwsrRPIGf3t27Znipj14BlAvpFjG0SVP3jgoDVv4/+yZxdGTwbs3thYk8CPtreJ19esEcPnh7V+8LUyXHoPffWlTBqWa1c3yqVTAlHfWNuS/UpTnXgE7utDh2XnbWzkxZv6/8fQx2J5wyLZBk8AXNnTJuuGfcfEpu5jYmOpMom6CfEfd2+JnijAoGHy1ncdlfVqV6t9Et/eezwy6vJgrSuvBhAJsLXhy9v6P9a1VcxMDEkZ6Kc9WxOlqNmzs0leHpNsQIH47N1GsbJhiaxoz8+ssM99Rh0AgGcqXWSMvPlVT78gfHiXAWjjP5KI5CHAOntI0Fipjc4G9qO+9ExyX2EbAwVnefYXgZ525wQ86rxL8kxs4FJ9tWtroQkWpShFKcoclUIbzFfXm9P4oTFnNDgjb/pgTx586AHk4z9YKAlkydv8nInbsI4fO0AYc4xp/3VZLz7UAPLxn8GPWEtZjt884zbspCXloGqFZGPKU8pRJR4TXhdAmwD48PRfDZ6p/2TV4Md1QtME0g7/tA8sNEMzuDybT4U7+v/QpD8cNeBVsdWI9xgAufCO/qeyhv1PtWPIV/97L3WqslRjK43Y8rkMAA8+D/9rWF4FLONXY8dG4IUEghl03kts5yR9+VADyNd/lcWkumv/KSepGqGVuKtqYi6ykC8fegC5+K8eF1ogZSVITJCabI6vaoLQCDEZbjy3S12NmpiLLOTKq8FTtT1bHlqgC+/qP48L7Q/yEWSkeAKhGUZvF5e1RJ0tVROkRpj1z/lVBlRNzFXXc+HJIgiQhFwGgA/v6j8fa2TyoAVCE4Q2SJ0QaoJ8+6hhkZyg1tmBBkg9kEnEYOJVBBqi0T1E1casZ/UdeZVFAlwGgA/v4z8uc9D+dLogZCcoHZCGxmLqAnVAan9qVTVCqBvQEI06AUlF9w+19eTZ4VC8q/+QjRBgXXskAEkcS5CGcHYisTpdEVohdUPrDkAjcwnio8hnJTGtQPPDpdWU/Q/IYdPjCOB4pAAAAABJRU5ErkJggg==",
+    eyes: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHAAAABACAYAAADCmvPmAAAAZ0lEQVR42u3bIQ4AMQgEwP7/09SfOFPMwoyrKKENjuw5AAAwRlXV33ly/11vj/7D1+bTBwgAAAAAAAAAAAAAAAAgUHqUqyPP15UJXDkAsoAAAAAAAABxtu4Iv3e76qwbADtCAAAAJriv1WeZ1t87cQAAAABJRU5ErkJggg==",
+    hair: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHAAAABACAYAAADCmvPmAAAACXBIWXMAAAsSAAALEgHS3X78AAAEMklEQVR42u2cy5HiUAxFyYCIekNUBEAKLCEJdmyJA6Jgz4xcI0qI99PHyEzrVrnoNj4P6SJseLK9Wv3Ver1+jCyriubgV4FaQv5iT2CD/X7/OJ1O03K73ablfr9PC6g1kDcfaeAS8pfyz0FqMAieg/9rA3nwmEQvAc57GjgSf8+/GivxrzbOG88rDyFYqCGwLQwCf+NAXry0ACjvUUDS+Clfy7/ESv0rjfPCt14YFl4lsA4qtWS6hZ/DQEkBSeOnn4Ra/iVW6l9pHMq/7D4wsN5BvmSglY8uoOj8LfzLLmTkW1rpOODBRxsYnb+FfyZGP6b8Y1varsb3DKwdwCMNsMS/BD5cv96AVCqVSqVSqVQqlQrSIvpbA+N+Mv85PLR4V+TxCZxXBMEjTv7yeURvvpcETpdp+Z4BuJ52MTB+CY9jaPzjXZQhHl8UdD6fH9frtTpIK3AL3zOQNnp7b5zYgH/sSPwlPtQ/PpsPjzgIrQbssfGGohcvTaDUTrIYKI2fsvCmRvk36efnZwoCE79cLtOG8AjrcDBaxbQSrbzGQOQ9CgjjkcRPDdztdqb8rfxLOwU2BvBwODwBXAd/w3qegJXXJDCHgZL4eQFG+jcNAElQCDfm/8N2pWOAlZckwMfwMFAav5X39O9Zxdvt9pkgPXUA1iEMS+kLhIVfggGR+XvwkwCAQXAXQRdc3/oWaOGXYIAlftwLhPhHf7/g7gcNoZU98gNUy0cXEOagiZ8eCy35j/CLnwGyJPD1BqRSqVQqlUplP9DQy/vmXqBHPzDMv147ptePs/KtBKy8pJk60g+c278a2/wxTy/FwsuxKFidh3PgewZY+Z6Bvfg1fMmDln8973r5v0wKwyMVBDcyk6HlewaOvHkeBVSLf+RsAn6RacmDHl/jRs9meBFCvY60Fz9aAFbekr/0eKgdA4tAc0pKMQDaM9OYoOE/XUC9+FUGFjyQxo+cxv+3S866+2FnPrKASvFrPoV0DEn+yGG7bNg/fm2g5sW9+OgC4vFbPdCwm83mYXptmM0/Ho/qwK18ZAHx+C0ewKLhsc9p8s9qvoVfQgHBiVseEwRR/i9idiiST6VSqVQqlUrN9S0vsge4pPuF1vJZsn9vt6vi1/i1bpPozdNJ6ygDtfHXch85r5bmXxpn+H6h9A5/vEUzcr9MC7+EAvKOX8LjlFlrnGZHHiF6301pP0vL8yKIKCDOS/Nv5T7aT8TrDUvjFO9UyKunVsGjvTwtH11AteIZjb/HjhzCagVI9yLN4Gn7np9KMPLJsfDRBcRPX9DEr2G5f61xmm8gArhOclc/yuOLSPnoAuINW03+Gpb7px4HByk9N1pF2paNRwFYeBB0HCzxW1s+9EuMuvtBB/k0bykAD94jfuz7WV4feXUeka2byALyit9jEuHrZ4V+tQGpVCqVSqVS/7v+AJLOeWT2g7DfAAAAAElFTkSuQmCC",
+    pants: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHAAAABACAYAAADCmvPmAAAACXBIWXMAAAsSAAALEgHS3X78AAABU0lEQVR42u3b223CQBAFUPdERcgScg10YCqhB9wEFREN0iCLgOLdRbxyjrQfcbi7xgP5uUrXAQAAAADAJ9psNqfdbnc6HA6XFT/H9Wfkv+X97/f7S3673Rblc0V2mqay5xcvLrku/1sM71EfqPww+NMCAAAAAAC82Gq1OndO0V3Fihoj15IuqjUfhmG4mY/rn5CP9znfI/cpOX9+buTj2nq91gU+I39LDnHp+be6P30gAAAAAADQdX3fn5uEWNEqRAWUK35Xs1/WSsU301KfZL7mpt9pGCX3H0OL10cner1yECVnXu8xjuPyZxmBlgFkPnqwlnzt+dm/1Z7fmr83nNY9Wr9UAAAAAADAt4jmYd4FRotwPB5PWTkt2SN7wIdUci01xtIu7J2HUfoQ88Hf6wb/+lex6P6uc7X3chlAblIqu7Wa/KPObun1avZo+dbo/P6ZH0Ld/Bg4jLcLAAAAAElFTkSuQmCC",
+    shirt: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHAAAABACAYAAADCmvPmAAAACXBIWXMAAAsSAAALEgHS3X78AAADBUlEQVR42u2czYkCQRSEDUwQL14FAzAJMRLxbgBiKpqACYgJeHGWEkre9vZ/j8Ms1gfDoNPVP6/f9ELXtpOJEEIIIYQQQgghxLcxnU47XEO0tVwuu2hHUMAthM/7/b5brVZdaiAt+jFMRKz/KR3vrpb68/nczWazaD0oF+oDtMF+UHw6nbrL5fKq4Pl8vu74jheexfS4Qno+i2VxLIC4z+fzav16vY7qa8fPtw8JGtJi8vD5er16J5Ht43kohsEXwM68bfB2u70Dz+dowF0u+tTHEgCXLwDUY4ApPZ6F9Dn9hz60XFLv09o3J7XchuqJLp9jWcJsoH0BRLnQMtSqF0IIIYQQQgghhBBCiLGT2iBu9ev68PtoObnf59hsSc8x5nflDKBVnwI20BgmoTYG1iWx39Pji00iNuSjfaeNE+oAGk7ZKC16DrBWTzsoFtxP6heLxWsCYP/46rGTF6qDVlhIe7/f/VprlvqCSJOTHpVbSaueZWr1rpcYyuBP6d1YHI/HzpeY0KaWV59vmPpvACGEEEIIIYQQQgghhPhq7JkCnjUosWNa9YDWC3bqa87gWf3Q4388Hq+N6M1mU9zvw+HwPqgTczD+gIJo0O7O0yZJelI96N3g8UhVaQB9eibBUOPf7Xbvfudo6XbYO+qBu1E0iRBtt9tfR6nwXW4FLXo3gDxvx1NHpRNg9bkJ0NJ/ts3ynAwciQv6eQaUY/JZfXbyU0DzkcLcyWvVM4D2PFxpHSF9yVvQ0n9bFxOhZOycPB72HP2ZwFAAbcBrEsjVD3WGXfSMJk4IIYQQQgghhBBC9Ax37F0fbEg9Lnp3tZu4tfrW/tt64EqgfXiCNXprZcEbzBbyF/KsmYh7jinZh54BpIdXEkROfou+pf+2Do4DnmCpniecrJti78kKaGfQUoElknu8qUVvLR9oEcSaBKjV99F/eH709GjC8m1GH3Jj4OrpKRYtZayE2ZS7JLXoXa319koSoEbf1/i5fJd6ga6eP/xqk+Df/C32LUclCVCrF0KIfH4AR5IetxhbmxEAAAAASUVORK5CYII=",
+    shoes: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHAAAABACAYAAADCmvPmAAAACXBIWXMAAAsSAAALEgHS3X78AAABNklEQVR42u3bXaqCUBgF0KbTEAInYkMpsmnUGApfmoSzOvFdCO7tph6tUGEt6MXOj7itBzeuVgAAAAAAACzI+XxOTdOkV9+VZZm2223qW+PVuMPh8LNu29r/TmLIcfP/qqoq70IPvDFy9wcAAAAAAGC2osuLz/Px4/GYbrdbZx3UNqZtzZf2+30actz8bpvNJuWE9xxiURS6PwAAAABgNtbrtWeWSxZvDb0b4tgH5XxAXdcpQnxnjev1moQ4cYh9AUTIp9Opdczlckm73a5zjXi9LPbKOqEYPPau+NT8se/DTX3+zyKYrvBy/2azwgMAAAAAmBld4sLDe6eGUj9NLMIb2y5EeNEhuopfELVR3y+rrRp61Fhdc6Oaiu5wUNrZReIX5j96wan2HzM/QuwrZ9vklMO/3QHbQjMw7wwIxQAAAABJRU5ErkJggg==",
+    quiver: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHAAAABACAYAAADCmvPmAAAACXBIWXMAAAsSAAALEgHS3X78AAABqklEQVR42u3bwY2DMBCF4XRIH7RAE3RBC6mCO9V4NQdLBCUSnjdgm/2/Sy77JuOxV7vC4vUCAAAAAADPN01Tqpnvef3jOKZq85vnOVkDy7KkbdvS3fmIASh5tX/L2uft+XVdkzW/X0jJF6v52gNQ+rfsMe9hNU794DAMH42eDgblzwzwynzE+i2nrF2eoZ1UZWBKvoUDpK4/Qj4IXf6TkE9wrTwAAAAAAMBP3gf7YQXkBnofoFDDcu/3O3W9edICxLw8QKFGzrkf1qsFIvL2qea9zz1z/8pz032NfF3lYTNQ8rde2VyxAGnxAflcY38bUko9BHKB2vkWNlHZwDwDqYZaoHZeHaCaj6ih/ibLBWrnW9nEiDoAAAAAAOC/4b6wzn1hyNzyDYO3mJqvfYi8/R8fo9mVU2kNT+ajaeN50UPNf6vnXowjH9G/J3Pc9OLvtgLKlYqar32IItYfOYPce1d/b1o6RK142noAAAAAAAAA9C3y3rP3O9QuN099z/CKWghS8p6E/JqZ2sAV+Z424LgRpdnQzav9zl/tw+Pt3/udj7r7a+HwAMB3f8W+uaV3p5U/AAAAAElFTkSuQmCC",
+    cloak: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHAAAABACAYAAADCmvPmAAAACXBIWXMAAAsSAAALEgHS3X78AAAA0klEQVR42u3X3Q2CMBQGUDdjBBJ2Yw1mYQE2YIeaPjRpDBgpxBY9JyF90O/qvbn483gAAAAAAAAAAAAA7Ov7Prxed8r/9fzik8dxDNM0hXmew7quYVmWj4vUztceYNX+83A880KxyDAMoeV8KwsYs6mH/P13Xfe2Rnw87z+eMZfyhzcovXg8Swbw7XwLC7S1BKX9H83uDrHkI6hWvvYCbt2JZ/ov/v5PRUoL1MzXXsAr+z/9a+qu+doL2ML8fuLvkAECAAAAAAAAAAAAAAAAAHCpJ+gxitpEaJBtAAAAAElFTkSuQmCC"
+  };
+
+  const FRAME = 16;
+  const COLS = 7;
+  const ROWS = 4;
+
+  const DIRS = [
+    { id: "south", label: "↓ South", row: 0 },
+    { id: "north", label: "↑ North", row: 1 },
+    { id: "west",  label: "← West",  row: 2 },
+    { id: "east",  label: "→ East",  row: 3 }
+  ];
+
+  const ANIMS = {
+    idle:   { label: "Idle",   frames: [1, 2, 3, 4],                  fps: 8,  loop: true },
+    walk:   { label: "Walk",   frames: [1, 5, 2, 3, 4, 1, 6, 2, 3, 4], fps: 16, loop: true },
+    attack: { label: "Attack", frames: [1, 5, 6, 1],                  fps: 8,  loop: true },
+    manual: { label: "Manual", frames: [0, 1, 2, 3, 4, 5, 6],         fps: 0,  loop: true }
+  };
+
+  const LAYERS = [
+    { id: "body",   name: "Body",   tintable: false, defaultVisible: true },
+    { id: "eyes",   name: "Eyes",   tintable: true,  defaultVisible: true,  defaultColor: "#6571d5" },
+    { id: "hair",   name: "Hair",   tintable: true,  defaultVisible: true,  defaultColor: "#eced29" },
+    { id: "pants",  name: "Pants",  tintable: true,  defaultVisible: true,  defaultColor: "#003ef8" },
+    { id: "shirt",  name: "Shirt",  tintable: true,  defaultVisible: true,  defaultColor: "#29913c" },
+    { id: "shoes",  name: "Shoes",  tintable: true,  defaultVisible: true,  defaultColor: "#ad3838" },
+    { id: "quiver", name: "Quiver", tintable: true,  defaultVisible: true,  defaultColor: "#c2ca00" },
+    { id: "cloak",  name: "Cloak",  tintable: true,  defaultVisible: true,  defaultColor: "#765f4f" }
+  ];
+
+  const PRESETS = {
+    hero: {
+      name: "Hero",
+      colors: { eyes: "#6571d5", hair: "#eced29", pants: "#003ef8", shirt: "#29913c", shoes: "#ad3838", quiver: "#c2ca00", cloak: "#765f4f" }
+    },
+    ranger: {
+      name: "Ranger",
+      colors: { eyes: "#2d6a4f", hair: "#8b5a2b", pants: "#4a3b2a", shirt: "#2f6f3e", shoes: "#5b4636", quiver: "#b98a2e", cloak: "#3f5d45" }
+    },
+    rogue: {
+      name: "Rogue",
+      colors: { eyes: "#9b5de5", hair: "#2b2b3a", pants: "#2a2438", shirt: "#4b2e83", shoes: "#1f1f2a", quiver: "#8a6f3e", cloak: "#2e2548" }
+    },
+    crimson: {
+      name: "Crimson",
+      colors: { eyes: "#ff6b6b", hair: "#ffb347", pants: "#3a1c1c", shirt: "#a4161a", shoes: "#2b2b2b", quiver: "#d4a017", cloak: "#6b0f1a" }
+    },
+    frost: {
+      name: "Frost",
+      colors: { eyes: "#4fd1c5", hair: "#e8f1ff", pants: "#1a365d", shirt: "#2b6cb0", shoes: "#cbd5e0", quiver: "#90cdf4", cloak: "#63b3ed" }
+    },
+    ember: {
+      name: "Ember",
+      colors: { eyes: "#ffd166", hair: "#ff6b35", pants: "#3d1f1f", shirt: "#c1121f", shoes: "#4a2c2a", quiver: "#f4a261", cloak: "#7a2e1d" }
+    }
+  };
+
+  const STORAGE_KEY = "pixelhero-paperdoll-v1";
+
+  const defaultColors = {};
+  const defaultVisible = {};
+  for (const layer of LAYERS) {
+    defaultVisible[layer.id] = layer.defaultVisible;
+    if (layer.tintable) defaultColors[layer.id] = layer.defaultColor;
+  }
+
+  let state = {
+    dir: "south",
+    anim: "idle",
+    playing: true,
+    speed: 1,
+    manualCol: 0,
+    zoom: 16,
+    backdrop: "checker",
+    color: { ...defaultColors },
+    visible: { ...defaultVisible }
+  };
+
+  let animTime = 0;
+  let lastNow = performance.now();
+  let stripDirty = true;
+  let lastRenderedCol = -1;
+  let toastTimer = 0;
+
+  const images = {};
+  const tintCache = new Map();
+
+  const $ = (id) => document.getElementById(id);
+  const preview = $("preview");
+  const previewCtx = preview.getContext("2d");
+  const strip = $("strip");
+  const stripCtx = strip.getContext("2d");
+  const stage = $("stage");
+  const stripCursor = $("stripCursor");
+  const frameSlider = $("frameSlider");
+  const frameLabel = $("frameLabel");
+  const readout = $("readout");
+  const playBtn = $("playBtn");
+  const speedSel = $("speed");
+  const backdropSel = $("backdrop");
+  const zoomLabel = $("zoomLabel");
+  const toast = $("toast");
+
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+  function loadImage(src) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error("image failed to load"));
+      img.src = src;
+    });
+  }
+
+  function currentDir() {
+    return DIRS.find((d) => d.id === state.dir) || DIRS[0];
+  }
+
+  function currentCol() {
+    const anim = ANIMS[state.anim] || ANIMS.idle;
+    if (state.anim === "manual") return state.manualCol;
+    const frames = anim.frames;
+    const idx = Math.floor((animTime / 1000) * anim.fps * state.speed) % frames.length;
+    return frames[idx];
+  }
+
+  function layerCanvas(layer) {
+    if (!layer.tintable) return images[layer.id];
+    const color = state.color[layer.id];
+    const key = layer.id + "|" + color;
+    const cached = tintCache.get(key);
+    if (cached) return cached;
+
+    const c = document.createElement("canvas");
+    c.width = FRAME * COLS;
+    c.height = FRAME * ROWS;
+    const x = c.getContext("2d");
+    x.imageSmoothingEnabled = false;
+    const img = images[layer.id];
+    x.drawImage(img, 0, 0);
+    x.globalCompositeOperation = "multiply";
+    x.fillStyle = color;
+    x.fillRect(0, 0, c.width, c.height);
+    x.globalCompositeOperation = "destination-in";
+    x.drawImage(img, 0, 0);
+    x.globalCompositeOperation = "source-over";
+    tintCache.set(key, c);
+    if (tintCache.size > 240) {
+      const firstKey = tintCache.keys().next().value;
+      tintCache.delete(firstKey);
+    }
+    return c;
+  }
+
+  function drawFrameTo(ctx, col, row, dx, dy, scale) {
+    const sx = col * FRAME;
+    const sy = row * FRAME;
+    ctx.imageSmoothingEnabled = false;
+    for (const layer of LAYERS) {
+      if (!state.visible[layer.id]) continue;
+      ctx.drawImage(layerCanvas(layer), sx, sy, FRAME, FRAME, dx, dy, FRAME * scale, FRAME * scale);
+    }
+  }
+
+  function applyZoom() {
+    preview.style.width = (FRAME * state.zoom) + "px";
+    preview.style.height = "auto";
+    zoomLabel.textContent = state.zoom + "×";
+  }
+
+  function applyBackdrop() {
+    stage.className = "stage " + state.backdrop;
+    backdropSel.value = state.backdrop;
+  }
+
+  function renderStrip() {
+    stripCtx.clearRect(0, 0, strip.width, strip.height);
+    const row = currentDir().row;
+    for (let col = 0; col < COLS; col++) {
+      drawFrameTo(stripCtx, col, row, col * FRAME, 0, 1);
+    }
+    stripDirty = false;
+  }
+
+  function syncReadout(col) {
+    const dir = currentDir();
+    const anim = ANIMS[state.anim] || ANIMS.idle;
+    const mode = state.anim === "manual"
+      ? "Manual"
+      : (state.playing ? anim.label : anim.label + " (paused)") + " · " + state.speed + "×";
+    readout.innerHTML = "<span>" + dir.label + "</span> · " + mode + " · <span>col " + col + "</span> / frame " + (dir.row * COLS + col);
+    if (frameSlider.value !== String(col)) frameSlider.value = String(col);
+    frameLabel.textContent = "col " + col;
+    stripCursor.style.left = (col / COLS * 100) + "%";
+    playBtn.disabled = state.anim === "manual";
+    playBtn.textContent = state.playing ? "⏸ Pause" : "▶ Play";
+  }
+
+  function render(now) {
+    if (stripDirty) renderStrip();
+    const col = currentCol();
+    previewCtx.clearRect(0, 0, preview.width, preview.height);
+    drawFrameTo(previewCtx, col, currentDir().row, 0, 0, 1);
+    syncReadout(col);
+    lastRenderedCol = col;
+    if (now !== undefined) {
+      const dt = Math.min(100, now - lastNow);
+      lastNow = now;
+      if (state.playing && state.anim !== "manual") animTime += dt;
+    }
+  }
+
+  function frameLoop(now) {
+    if (state.playing && state.anim !== "manual") {
+      const dt = Math.min(100, now - lastNow);
+      lastNow = now;
+      animTime += dt;
+    } else {
+      lastNow = now;
+    }
+    render();
+    requestAnimationFrame(frameLoop);
+  }
+
+  function saveLocal() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        dir: state.dir,
+        anim: state.anim,
+        speed: state.speed,
+        zoom: state.zoom,
+        backdrop: state.backdrop,
+        color: state.color,
+        visible: state.visible
+      }));
+    } catch (_) { /* ignore storage errors */ }
+  }
+
+  function loadSaved() {
+    let raw = null;
+    try {
+      if (location.hash.length > 1) {
+        const b64 = location.hash.slice(1).replace(/-/g, "+").replace(/_/g, "/");
+        raw = JSON.parse(atob(b64.padEnd(Math.ceil(b64.length / 4) * 4, "=")));
+      }
+    } catch (_) { raw = null; }
+    if (!raw) {
+      try {
+        const stored = localStorage.getItem(STORAGE_KEY);
+        if (stored) raw = JSON.parse(stored);
+      } catch (_) { raw = null; }
+    }
+    if (!raw || typeof raw !== "object") return;
+    if (DIRS.some((d) => d.id === raw.dir)) state.dir = raw.dir;
+    if (raw.anim === "manual" || ANIMS[raw.anim]) state.anim = raw.anim;
+    if (raw.speed === 0.5 || raw.speed === 1 || raw.speed === 2) state.speed = raw.speed;
+    if (typeof raw.zoom === "number") state.zoom = clamp(Math.round(raw.zoom), 6, 26);
+    if (["checker", "slate", "grass", "light"].includes(raw.backdrop)) state.backdrop = raw.backdrop;
+    if (raw.color && typeof raw.color === "object") {
+      for (const layer of LAYERS) {
+        if (layer.tintable && /^#[0-9a-fA-F]{6}$/.test(raw.color[layer.id] || "")) {
+          state.color[layer.id] = raw.color[layer.id].toLowerCase();
+        }
+      }
+    }
+    if (raw.visible && typeof raw.visible === "object") {
+      for (const layer of LAYERS) {
+        if (typeof raw.visible[layer.id] === "boolean") state.visible[layer.id] = raw.visible[layer.id];
+      }
+    }
+  }
+
+  function showToast(message) {
+    toast.textContent = message;
+    toast.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove("show"), 2400);
+  }
+
+  function buildControls() {
+    const dirWrap = $("dirButtons");
+    for (const dir of DIRS) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = dir.label;
+      btn.dataset.dir = dir.id;
+      btn.addEventListener("click", () => {
+        state.dir = dir.id;
+        syncSeg("dirButtons", "dir", state.dir);
+        stripDirty = true;
+        render();
+        saveLocal();
+      });
+      dirWrap.appendChild(btn);
+    }
+
+    const animWrap = $("animButtons");
+    for (const [id, anim] of Object.entries(ANIMS)) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = anim.label;
+      btn.dataset.anim = id;
+      btn.addEventListener("click", () => {
+        if (state.anim !== id) {
+          if (state.anim !== "manual" && id === "manual") state.manualCol = currentCol();
+          state.anim = id;
+          animTime = 0;
+          if (id !== "manual") state.playing = true;
+          syncSeg("animButtons", "anim", state.anim);
+          render();
+          saveLocal();
+        }
+      });
+      animWrap.appendChild(btn);
+    }
+
+    const layerWrap = $("layerList");
+    for (const layer of LAYERS) {
+      const row = document.createElement("label");
+      row.className = "layer-row";
+
+      const check = document.createElement("input");
+      check.type = "checkbox";
+      check.checked = state.visible[layer.id];
+      check.title = "Show " + layer.name;
+      check.addEventListener("change", () => {
+        state.visible[layer.id] = check.checked;
+        stripDirty = true;
+        render();
+        saveLocal();
+      });
+      row.appendChild(check);
+
+      if (layer.tintable) {
+        const picker = document.createElement("input");
+        picker.type = "color";
+        picker.value = state.color[layer.id];
+        picker.dataset.layer = layer.id;
+        picker.title = layer.name + " color";
+        picker.addEventListener("input", () => {
+          state.color[layer.id] = picker.value.toLowerCase();
+          stripDirty = true;
+          render();
+        });
+        picker.addEventListener("change", () => { stripDirty = true; render(); saveLocal(); });
+        row.appendChild(picker);
+      } else {
+        const tag = document.createElement("span");
+        tag.className = "base-tag";
+        tag.textContent = "base";
+        row.appendChild(tag);
+      }
+
+      const name = document.createElement("span");
+      name.className = "layer-name";
+      name.textContent = layer.name;
+      row.appendChild(name);
+
+      const tag = document.createElement("span");
+      tag.className = "layer-tag";
+      tag.textContent = layer.tintable ? "tint" : "fixed";
+      row.appendChild(tag);
+
+      layerWrap.appendChild(row);
+    }
+
+    const presetWrap = $("presetList");
+    for (const [id, preset] of Object.entries(PRESETS)) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "preset-chip";
+      btn.dataset.preset = id;
+      const sw = document.createElement("span");
+      sw.className = "chip-swatch";
+      sw.style.background = "linear-gradient(135deg, " + preset.colors.shirt + " 0 34%, " + preset.colors.cloak + " 34% 67%, " + preset.colors.hair + " 67%)";
+      btn.appendChild(sw);
+      btn.appendChild(document.createTextNode(preset.name));
+      btn.addEventListener("click", () => {
+        applyPreset(id);
+        saveLocal();
+      });
+      presetWrap.appendChild(btn);
+    }
+
+    syncSeg("dirButtons", "dir", state.dir);
+    syncSeg("animButtons", "anim", state.anim);
+  }
+
+  function syncSeg(containerId, key, value) {
+    const wrap = $(containerId);
+    for (const btn of wrap.children) {
+      const active = btn.dataset[key] === value;
+      btn.classList.toggle("active", active);
+    }
+  }
+
+  function syncAllInputs() {
+    const rows = $("layerList").children;
+    LAYERS.forEach((layer, i) => {
+      const row = rows[i];
+      if (!row) return;
+      const check = row.querySelector("input[type=checkbox]");
+      const picker = row.querySelector("input[type=color]");
+      if (check) check.checked = state.visible[layer.id];
+      if (picker) picker.value = state.color[layer.id];
+    });
+    syncSeg("dirButtons", "dir", state.dir);
+    syncSeg("animButtons", "anim", state.anim);
+    speedSel.value = String(state.speed);
+    playbackUI();
+    applyZoom();
+    applyBackdrop();
+    syncPresetActive();
+  }
+
+  function syncPresetActive() {
+    let activeId = null;
+    for (const [id, preset] of Object.entries(PRESETS)) {
+      const match = Object.entries(preset.colors).every(([key, value]) => state.color[key] === value)
+        && LAYERS.every((l) => state.visible[l.id]);
+      if (match) { activeId = id; break; }
+    }
+    for (const chip of $("presetList").children) {
+      chip.classList.toggle("active", chip.dataset.preset === activeId);
+    }
+  }
+
+  function playbackUI() {
+    playBtn.disabled = state.anim === "manual";
+    playBtn.textContent = state.playing ? "⏸ Pause" : "▶ Play";
+  }
+
+  function applyPreset(id) {
+    const preset = PRESETS[id];
+    if (!preset) return;
+    for (const layer of LAYERS) {
+      state.visible[layer.id] = layer.defaultVisible;
+      if (layer.tintable) state.color[layer.id] = preset.colors[layer.id];
+    }
+    syncAllInputs();
+    stripDirty = true;
+    render();
+  }
+
+  function randomHex() {
+    const h = Math.random();
+    const s = 0.48 + Math.random() * 0.36;
+    const l = 0.38 + Math.random() * 0.28;
+    const hue2rgb = (p, q, t) => {
+      if (t < 0) t += 1;
+      if (t > 1) t -= 1;
+      if (t < 1 / 6) return p + (q - p) * 6 * t;
+      if (t < 1 / 2) return q;
+      if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+      return p;
+    };
+    const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+    const p = 2 * l - q;
+    const rgb = [hue2rgb(p, q, h + 1 / 3), hue2rgb(p, q, h), hue2rgb(p, q, h - 1 / 3)];
+    return "#" + rgb.map((v) => Math.round(clamp(v, 0, 1) * 255).toString(16).padStart(2, "0")).join("");
+  }
+
+  function randomize() {
+    const always = new Set(["body", "eyes", "hair", "pants", "shirt", "shoes"]);
+    for (const layer of LAYERS) {
+      if (layer.tintable) state.color[layer.id] = randomHex();
+      if (always.has(layer.id)) state.visible[layer.id] = true;
+      else state.visible[layer.id] = Math.random() < 0.62;
+    }
+    // Keep eyes and hair from clipping to near-white/near-black too often.
+    syncAllInputs();
+    stripDirty = true;
+    render();
+    saveLocal();
+  }
+
+  function resetAll() {
+    state.dir = "south";
+    state.anim = "idle";
+    state.playing = true;
+    state.speed = 1;
+    state.manualCol = 0;
+    state.zoom = 16;
+    state.backdrop = "checker";
+    state.color = { ...defaultColors };
+    state.visible = { ...defaultVisible };
+    animTime = 0;
+    syncAllInputs();
+    stripDirty = true;
+    render();
+    saveLocal();
+  }
+
+  function copyShareLink() {
+    const payload = {
+      dir: state.dir,
+      anim: state.anim,
+      speed: state.speed,
+      zoom: state.zoom,
+      backdrop: state.backdrop,
+      color: state.color,
+      visible: state.visible
+    };
+    const b64 = btoa(JSON.stringify(payload)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    history.replaceState(null, "", "#" + b64);
+    const url = location.href;
+    const fallback = () => {
+      const ta = document.createElement("textarea");
+      ta.value = url;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); showToast("Link copied to clipboard"); }
+      catch (_) { showToast("Link is in the address bar"); }
+      ta.remove();
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(() => showToast("Link copied to clipboard")).catch(fallback);
+    } else {
+      fallback();
+    }
+  }
+
+  function downloadCanvas(canvas, filename) {
+    canvas.toBlob((blob) => {
+      if (!blob) { showToast("Could not export PNG"); return; }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }, "image/png");
+  }
+
+  function exportFrame() {
+    const scale = 16;
+    const c = document.createElement("canvas");
+    c.width = FRAME * scale;
+    c.height = FRAME * scale;
+    const x = c.getContext("2d");
+    const col = currentCol();
+    drawFrameTo(x, col, currentDir().row, 0, 0, scale);
+    downloadCanvas(c, "pixelhero_" + state.dir + "_" + state.anim + "_col" + col + ".png");
+    showToast("Exported current frame");
+  }
+
+  function exportSheet() {
+    const scale = 8;
+    const c = document.createElement("canvas");
+    c.width = FRAME * COLS * scale;
+    c.height = FRAME * ROWS * scale;
+    const x = c.getContext("2d");
+    for (const dir of DIRS) {
+      for (let col = 0; col < COLS; col++) {
+        drawFrameTo(x, col, dir.row, col * FRAME * scale, dir.row * FRAME * scale, scale);
+      }
+    }
+    downloadCanvas(c, "pixelhero_sheet.png");
+    showToast("Exported full sprite sheet");
+  }
+
+  function bindEvents() {
+    $("zoomIn").addEventListener("click", () => {
+      state.zoom = clamp(state.zoom + 2, 6, 26);
+      applyZoom();
+      saveLocal();
+    });
+    $("zoomOut").addEventListener("click", () => {
+      state.zoom = clamp(state.zoom - 2, 6, 26);
+      applyZoom();
+      saveLocal();
+    });
+    backdropSel.addEventListener("change", () => {
+      state.backdrop = backdropSel.value;
+      applyBackdrop();
+      saveLocal();
+    });
+    playBtn.addEventListener("click", () => {
+      if (state.anim === "manual") return;
+      state.playing = !state.playing;
+      if (state.playing) lastNow = performance.now();
+      playbackUI();
+      saveLocal();
+    });
+    speedSel.addEventListener("change", () => {
+      state.speed = parseFloat(speedSel.value);
+      saveLocal();
+    });
+    frameSlider.addEventListener("input", () => {
+      const col = parseInt(frameSlider.value, 10);
+      state.anim = "manual";
+      state.manualCol = col;
+      syncSeg("animButtons", "anim", "manual");
+      playbackUI();
+      render();
+      saveLocal();
+    });
+    const stripBox = $("stripBox");
+    stripBox.addEventListener("click", (ev) => {
+      const rect = strip.getBoundingClientRect();
+      const ratio = clamp((ev.clientX - rect.left) / rect.width, 0, 0.9999);
+      const col = Math.floor(ratio * COLS);
+      state.anim = "manual";
+      state.manualCol = col;
+      syncSeg("animButtons", "anim", "manual");
+      playbackUI();
+      render();
+      saveLocal();
+    });
+    $("randomBtn").addEventListener("click", randomize);
+    $("resetBtn").addEventListener("click", resetAll);
+    $("shareBtn").addEventListener("click", copyShareLink);
+    $("exportFrameBtn").addEventListener("click", exportFrame);
+    $("exportSheetBtn").addEventListener("click", exportSheet);
+    window.addEventListener("keydown", (ev) => {
+      if (ev.target && ["INPUT", "SELECT", "TEXTAREA"].includes(ev.target.tagName)) return;
+      if (ev.code === "Space") {
+        ev.preventDefault();
+        if (state.anim !== "manual") {
+          state.playing = !state.playing;
+          if (state.playing) lastNow = performance.now();
+          playbackUI();
+          saveLocal();
+        }
+      } else if (ev.key === "ArrowLeft" || ev.key === "ArrowRight") {
+        ev.preventDefault();
+        const col = clamp(currentCol() + (ev.key === "ArrowRight" ? 1 : -1), 0, COLS - 1);
+        state.anim = "manual";
+        state.manualCol = col;
+        syncSeg("animButtons", "anim", "manual");
+        playbackUI();
+        render();
+        saveLocal();
+      }
+    });
+  }
+
+  async function init() {
+    loadSaved();
+    try {
+      const entries = await Promise.all(
+        Object.entries(IMG_SRC).map(async ([id, src]) => [id, await loadImage(src)])
+      );
+      for (const [id, img] of entries) images[id] = img;
+    } catch (err) {
+      document.body.innerHTML = "<pre style='padding:24px;color:#f88'>Failed to load embedded sprites: " + err.message + "</pre>";
+      return;
+    }
+    buildControls();
+    bindEvents();
+    syncAllInputs();
+    stripDirty = true;
+    lastNow = performance.now();
+    render();
+    requestAnimationFrame(frameLoop);
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
